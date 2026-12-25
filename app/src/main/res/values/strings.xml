@@ -58,7 +58,7 @@
     <string name="settings_eh_system_theme">系统主题</string>
 
 
-    <string name="app_name">EhViewer</string>
+    <string name="app_name">EhViewer Fav+</string>
 
     <string name="site_e" translatable="false">e-hentai</string>
     <string name="site_ex" translatable="false">exhentai</string>
@@ -360,6 +360,18 @@
     <string name="not_favorited">Not favorited</string>
     <string name="add_favorites_dialog_title">Add to favorites</string>
     <string name="remember_favorite_collection">Remember favorite collection</string>
+    <string name="fav_dialog_manage">Edit favorite</string>
+    <string name="fav_dialog_current">Current</string>
+    <string name="fav_dialog_note">Favorite note (optional)</string>
+    <string name="fav_dialog_loading">Loading favorite note…</string>
+    <string name="fav_dialog_retry">Couldn’t load note. Tap to retry.</string>
+    <string name="fav_dialog_remove">Remove favorite</string>
+    <string name="fav_dialog_saved">Favorite saved</string>
+    <string name="fav_dialog_failure">Couldn’t update favorite</string>
+    <string name="fav_switcher_all_cloud">All</string>
+    <string name="fav_switcher_local">Local</string>
+    <string name="fav_switcher_open_drawer">Manage collections</string>
+    <string name="fav_switcher_partial_move">Moved %1$d/%2$d to cloud; failed items stayed in local favorites</string>
     <string name="add_to_favorite_success">Added to favorites</string>
     <string name="remove_from_favorite_success">Removed from favorites</string>
     <string name="add_to_favorite_failure">Failed to add to favorites</string>

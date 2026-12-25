@@ -1095,19 +1095,21 @@ public class Settings {
         return favCat;
     }
 
-    public static void putFavCat(String[] value) {
-        AssertUtils.assertEquals(10, value.length);
+    public static void putFavCat(@Nullable String[] value) {
+        if (value == null || value.length != 10) {
+            return;
+        }
         sSettingsPre.edit()
-                .putString(KEY_FAV_CAT_0, value[0])
-                .putString(KEY_FAV_CAT_1, value[1])
-                .putString(KEY_FAV_CAT_2, value[2])
-                .putString(KEY_FAV_CAT_3, value[3])
-                .putString(KEY_FAV_CAT_4, value[4])
-                .putString(KEY_FAV_CAT_5, value[5])
-                .putString(KEY_FAV_CAT_6, value[6])
-                .putString(KEY_FAV_CAT_7, value[7])
-                .putString(KEY_FAV_CAT_8, value[8])
-                .putString(KEY_FAV_CAT_9, value[9])
+                .putString(KEY_FAV_CAT_0, value[0] != null ? value[0] : DEFAULT_FAV_CAT_0)
+                .putString(KEY_FAV_CAT_1, value[1] != null ? value[1] : DEFAULT_FAV_CAT_1)
+                .putString(KEY_FAV_CAT_2, value[2] != null ? value[2] : DEFAULT_FAV_CAT_2)
+                .putString(KEY_FAV_CAT_3, value[3] != null ? value[3] : DEFAULT_FAV_CAT_3)
+                .putString(KEY_FAV_CAT_4, value[4] != null ? value[4] : DEFAULT_FAV_CAT_4)
+                .putString(KEY_FAV_CAT_5, value[5] != null ? value[5] : DEFAULT_FAV_CAT_5)
+                .putString(KEY_FAV_CAT_6, value[6] != null ? value[6] : DEFAULT_FAV_CAT_6)
+                .putString(KEY_FAV_CAT_7, value[7] != null ? value[7] : DEFAULT_FAV_CAT_7)
+                .putString(KEY_FAV_CAT_8, value[8] != null ? value[8] : DEFAULT_FAV_CAT_8)
+                .putString(KEY_FAV_CAT_9, value[9] != null ? value[9] : DEFAULT_FAV_CAT_9)
                 .apply();
     }
 
@@ -1126,19 +1128,44 @@ public class Settings {
         return favCount;
     }
 
-    public static void putFavCount(int[] count) {
-        AssertUtils.assertEquals(10, count.length);
+    public static void putFavCount(@Nullable int[] count) {
+        if (count == null || count.length != 10) {
+            return;
+        }
+        int sum = 0;
+        for (int c : count) {
+            sum += Math.max(0, c);
+        }
         sSettingsPre.edit()
-                .putInt(KEY_FAV_COUNT_0, count[0])
-                .putInt(KEY_FAV_COUNT_1, count[1])
-                .putInt(KEY_FAV_COUNT_2, count[2])
-                .putInt(KEY_FAV_COUNT_3, count[3])
-                .putInt(KEY_FAV_COUNT_4, count[4])
-                .putInt(KEY_FAV_COUNT_5, count[5])
-                .putInt(KEY_FAV_COUNT_6, count[6])
-                .putInt(KEY_FAV_COUNT_7, count[7])
-                .putInt(KEY_FAV_COUNT_8, count[8])
-                .putInt(KEY_FAV_COUNT_9, count[9])
+                .putInt(KEY_FAV_COUNT_0, Math.max(0, count[0]))
+                .putInt(KEY_FAV_COUNT_1, Math.max(0, count[1]))
+                .putInt(KEY_FAV_COUNT_2, Math.max(0, count[2]))
+                .putInt(KEY_FAV_COUNT_3, Math.max(0, count[3]))
+                .putInt(KEY_FAV_COUNT_4, Math.max(0, count[4]))
+                .putInt(KEY_FAV_COUNT_5, Math.max(0, count[5]))
+                .putInt(KEY_FAV_COUNT_6, Math.max(0, count[6]))
+                .putInt(KEY_FAV_COUNT_7, Math.max(0, count[7]))
+                .putInt(KEY_FAV_COUNT_8, Math.max(0, count[8]))
+                .putInt(KEY_FAV_COUNT_9, Math.max(0, count[9]))
+                .putInt(KEY_FAV_CLOUD, sum)
+                .apply();
+    }
+
+    public static void clearFavCloudState() {
+        sSettingsPre.edit()
+                .remove(KEY_FAV_CAT_0).remove(KEY_FAV_CAT_1)
+                .remove(KEY_FAV_CAT_2).remove(KEY_FAV_CAT_3)
+                .remove(KEY_FAV_CAT_4).remove(KEY_FAV_CAT_5)
+                .remove(KEY_FAV_CAT_6).remove(KEY_FAV_CAT_7)
+                .remove(KEY_FAV_CAT_8).remove(KEY_FAV_CAT_9)
+                .remove(KEY_FAV_COUNT_0).remove(KEY_FAV_COUNT_1)
+                .remove(KEY_FAV_COUNT_2).remove(KEY_FAV_COUNT_3)
+                .remove(KEY_FAV_COUNT_4).remove(KEY_FAV_COUNT_5)
+                .remove(KEY_FAV_COUNT_6).remove(KEY_FAV_COUNT_7)
+                .remove(KEY_FAV_COUNT_8).remove(KEY_FAV_COUNT_9)
+                .remove(KEY_FAV_CLOUD)
+                .remove(KEY_RECENT_FAV_CAT)
+                .remove(KEY_DEFAULT_FAV_SLOT)
                 .apply();
     }
 

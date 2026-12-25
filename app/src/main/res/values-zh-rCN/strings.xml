@@ -16,7 +16,7 @@
 
 <resources>
 
-    <string name="app_name">EhViewer</string>
+    <string name="app_name">EhViewer 收藏增强</string>
 
     <!-- Theme -->
     <string name="theme_light">亮色主题</string>
@@ -272,6 +272,18 @@
     <string name="not_favorited">未收藏</string>
     <string name="add_favorites_dialog_title">添加收藏</string>
     <string name="remember_favorite_collection">记住收藏夹</string>
+    <string name="fav_dialog_manage">编辑收藏</string>
+    <string name="fav_dialog_current">当前</string>
+    <string name="fav_dialog_note">收藏备注（选填）</string>
+    <string name="fav_dialog_loading">正在读取收藏备注…</string>
+    <string name="fav_dialog_retry">读取备注失败，点按重试</string>
+    <string name="fav_dialog_remove">移除收藏</string>
+    <string name="fav_dialog_saved">已保存收藏</string>
+    <string name="fav_dialog_failure">更新收藏失败</string>
+    <string name="fav_switcher_all_cloud">全部</string>
+    <string name="fav_switcher_local">本地</string>
+    <string name="fav_switcher_open_drawer">管理收藏夹</string>
+    <string name="fav_switcher_partial_move">已迁移 %1$d/%2$d 到云端，失败项保留在本地收藏</string>
     <string name="add_to_favorite_success">已添加至收藏</string>
     <string name="remove_from_favorite_success">移除收藏</string>
     <string name="add_to_favorite_failure">添加收藏失败</string>

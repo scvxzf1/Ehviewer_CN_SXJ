@@ -619,11 +619,10 @@ public class EhDB {
     }
 
     public static synchronized GalleryInfo searchLocalFavorites(long query) {
-        //        query = SqlUtils.sqlEscapeString("%" + query+ "%");
         LocalFavoritesDao dao = sDaoSession.getLocalFavoritesDao();
         List<LocalFavoriteInfo> list = dao.queryBuilder().orderDesc(LocalFavoritesDao.Properties.Time)
                 .where(LocalFavoritesDao.Properties.Gid.eq(query)).list();
-        return list.get(0);
+        return list.isEmpty() ? null : list.get(0);
     }
 
     public static synchronized void removeLocalFavorites(long gid) {
@@ -631,10 +630,15 @@ public class EhDB {
     }
 
     public static synchronized void removeLocalFavorites(long[] gidArray) {
-        LocalFavoritesDao dao = sDaoSession.getLocalFavoritesDao();
-        for (long gid : gidArray) {
-            dao.deleteByKey(gid);
+        if (gidArray == null || gidArray.length == 0) {
+            return;
         }
+        LocalFavoritesDao dao = sDaoSession.getLocalFavoritesDao();
+        sDaoSession.runInTx(() -> {
+            for (long gid : gidArray) {
+                dao.deleteByKey(gid);
+            }
+        });
     }
 
     public static synchronized boolean containLocalFavorites(long gid) {
@@ -657,9 +661,14 @@ public class EhDB {
     }
 
     public static synchronized void putLocalFavorites(List<GalleryInfo> galleryInfoList) {
-        for (GalleryInfo gi : galleryInfoList) {
-            putLocalFavorite(gi);
+        if (galleryInfoList == null || galleryInfoList.isEmpty()) {
+            return;
         }
+        sDaoSession.runInTx(() -> {
+            for (GalleryInfo gi : galleryInfoList) {
+                putLocalFavorite(gi);
+            }
+        });
     }
 
 

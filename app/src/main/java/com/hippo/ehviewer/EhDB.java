@@ -956,6 +956,7 @@ public class EhDB {
                     return false;
                 if (!copyDao(sDaoSession.getFilterDao(), exportSession.getFilterDao()))
                     return false;
+                writeFavPlusPrefsTable(db);
             }
 
             // Copy export db to data dir
@@ -1076,11 +1077,73 @@ public class EhDB {
                 }
             }
 
+            readFavPlusPrefsTable(db);
+
             return null;
         } catch (Throwable e) {
             ExceptionUtils.throwIfFatal(e);
             // Ignore
             return context.getString(R.string.cant_read_the_file);
+        }
+    }
+
+    private static final String TABLE_FAVPLUS_PREFS = "FAVPLUS_PREFS";
+
+    /**
+     * Stores optional Fav+ customization prefs (no credentials/cookies) in an extra table
+     * so upstream EhViewer can still import this DB cleanly.
+     */
+    private static void writeFavPlusPrefsTable(SQLiteDatabase db) {
+        try {
+            db.execSQL("CREATE TABLE IF NOT EXISTS \"" + TABLE_FAVPLUS_PREFS + "\" ("
+                    + "\"KEY\" TEXT PRIMARY KEY NOT NULL, "
+                    + "\"VALUE\" TEXT)");
+            db.delete(TABLE_FAVPLUS_PREFS, null, null);
+            java.util.Map<String, String> prefs = Settings.exportFavPlusPrefs();
+            android.content.ContentValues cv = new android.content.ContentValues();
+            for (java.util.Map.Entry<String, String> entry : prefs.entrySet()) {
+                cv.clear();
+                cv.put("KEY", entry.getKey());
+                cv.put("VALUE", entry.getValue());
+                db.insertWithOnConflict(TABLE_FAVPLUS_PREFS, null, cv, SQLiteDatabase.CONFLICT_REPLACE);
+            }
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to write " + TABLE_FAVPLUS_PREFS, e);
+        }
+    }
+
+    private static void readFavPlusPrefsTable(SQLiteDatabase db) {
+        Cursor tableCheck = null;
+        Cursor cursor = null;
+        try {
+            tableCheck = db.rawQuery(
+                    "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
+                    new String[]{TABLE_FAVPLUS_PREFS}
+            );
+            if (tableCheck == null || !tableCheck.moveToFirst()) {
+                return;
+            }
+            java.util.LinkedHashMap<String, String> prefs = new java.util.LinkedHashMap<>();
+            cursor = db.rawQuery("SELECT \"KEY\", \"VALUE\" FROM \"" + TABLE_FAVPLUS_PREFS + "\"", null);
+            if (cursor != null) {
+                while (cursor.moveToNext()) {
+                    String key = cursor.getString(0);
+                    String value = cursor.getString(1);
+                    if (key != null) {
+                        prefs.put(key, value);
+                    }
+                }
+            }
+            Settings.importFavPlusPrefs(prefs);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to read " + TABLE_FAVPLUS_PREFS, e);
+        } finally {
+            if (cursor != null) {
+                cursor.close();
+            }
+            if (tableCheck != null) {
+                tableCheck.close();
+            }
         }
     }
 

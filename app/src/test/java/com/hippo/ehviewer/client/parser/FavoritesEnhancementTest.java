@@ -137,4 +137,14 @@ public class FavoritesEnhancementTest {
         assertEquals("女性:长发", TagTranslationUtil.formatFullPair("female", "女性", "long hair", "长发", Settings.TAG_DISPLAY_MODE_ZH));
         assertEquals("女性:长发 (female:long hair)", TagTranslationUtil.formatFullPair("female", "女性", "long hair", "长发", Settings.TAG_DISPLAY_MODE_ZH_EN));
     }
+
+    @Test
+    public void testSanitizeDefaultFavSlot() {
+        assertEquals(-2, Settings.sanitizeDefaultFavSlot(-99));
+        assertEquals(-2, Settings.sanitizeDefaultFavSlot(-2));
+        assertEquals(-1, Settings.sanitizeDefaultFavSlot(-1));
+        assertEquals(0, Settings.sanitizeDefaultFavSlot(0));
+        assertEquals(9, Settings.sanitizeDefaultFavSlot(9));
+        assertEquals(-2, Settings.sanitizeDefaultFavSlot(10));
+    }
 }

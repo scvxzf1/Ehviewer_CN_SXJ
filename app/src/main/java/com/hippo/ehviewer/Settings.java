@@ -36,6 +36,7 @@ import com.hippo.ehviewer.client.EhUtils;
 import com.hippo.ehviewer.client.data.FavListUrlBuilder;
 import com.hippo.ehviewer.client.data.GalleryInfo;
 import com.hippo.ehviewer.ui.CommonOperations;
+import com.hippo.ehviewer.ui.dialog.FavoriteSlotDialog;
 import com.hippo.ehviewer.ui.scene.gallery.list.GalleryListScene;
 import com.hippo.lib.glgallery.GalleryView;
 import com.hippo.ehviewer.util.ReadingRefreshRate;
@@ -583,6 +584,75 @@ public class Settings {
 
     public static boolean getShowListPreviewTags() {
         return getBoolean(KEY_SHOW_LIST_PREVIEW_TAGS, DEFAULT_SHOW_LIST_PREVIEW_TAGS);
+    }
+
+    public static void putShowListPreviewTags(boolean value) {
+        putBoolean(KEY_SHOW_LIST_PREVIEW_TAGS, value);
+    }
+
+    public static int sanitizeDefaultFavSlot(int value) {
+        if (value >= FavoriteSlotDialog.LOCAL && value <= 9) {
+            return value;
+        }
+        return INVALID_DEFAULT_FAV_SLOT;
+    }
+
+    public static java.util.Map<String, String> exportFavPlusPrefs() {
+        java.util.LinkedHashMap<String, String> map = new java.util.LinkedHashMap<>();
+        map.put(KEY_FAV_SLOT_ORDER, serializeFavSlotOrder(getFavSlotOrder()));
+        String[] aliases = getFavCatAliases();
+        for (int i = 0; i < 10; i++) {
+            String alias = aliases[i] == null ? "" : aliases[i].trim();
+            if (!alias.isEmpty()) {
+                map.put(KEY_FAV_CAT_ALIAS_PREFIX + i, alias);
+            }
+        }
+        map.put(KEY_DEFAULT_FAV_SLOT, String.valueOf(sanitizeDefaultFavSlot(getDefaultFavSlot())));
+        map.put(KEY_TAG_DISPLAY_MODE, String.valueOf(getTagDisplayMode()));
+        map.put(KEY_SHOW_LIST_PREVIEW_TAGS, String.valueOf(getShowListPreviewTags()));
+        return map;
+    }
+
+    public static void importFavPlusPrefs(@Nullable java.util.Map<String, String> map) {
+        if (map == null || map.isEmpty()) {
+            return;
+        }
+        if (map.containsKey(KEY_FAV_SLOT_ORDER)) {
+            putFavSlotOrder(sanitizeFavSlotOrder(map.get(KEY_FAV_SLOT_ORDER)));
+        }
+        boolean hasAnyAlias = false;
+        String[] aliases = new String[10];
+        for (int i = 0; i < 10; i++) {
+            String key = KEY_FAV_CAT_ALIAS_PREFIX + i;
+            if (map.containsKey(key)) {
+                hasAnyAlias = true;
+                String raw = map.get(key);
+                aliases[i] = raw == null ? "" : raw.trim();
+            } else {
+                aliases[i] = "";
+            }
+        }
+        if (hasAnyAlias || map.containsKey(KEY_FAV_SLOT_ORDER)) {
+            putFavCatAliases(aliases);
+        }
+        if (map.containsKey(KEY_DEFAULT_FAV_SLOT)) {
+            String rawDefault = map.get(KEY_DEFAULT_FAV_SLOT);
+            try {
+                int parsed = rawDefault == null ? INVALID_DEFAULT_FAV_SLOT : Integer.parseInt(rawDefault.trim());
+                putDefaultFavSlot(sanitizeDefaultFavSlot(parsed));
+            } catch (NumberFormatException ignored) {
+                putDefaultFavSlot(INVALID_DEFAULT_FAV_SLOT);
+            }
+        }
+        if (map.containsKey(KEY_TAG_DISPLAY_MODE)) {
+            putTagDisplayMode(sanitizeTagDisplayMode(map.get(KEY_TAG_DISPLAY_MODE), getShowTagTranslations()));
+        }
+        if (map.containsKey(KEY_SHOW_LIST_PREVIEW_TAGS)) {
+            String rawShow = map.get(KEY_SHOW_LIST_PREVIEW_TAGS);
+            if ("true".equalsIgnoreCase(rawShow) || "false".equalsIgnoreCase(rawShow)) {
+                putShowListPreviewTags(Boolean.parseBoolean(rawShow));
+            }
+        }
     }
 
     /**

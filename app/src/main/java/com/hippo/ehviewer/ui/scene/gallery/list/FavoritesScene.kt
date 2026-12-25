@@ -683,10 +683,10 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
                         val displayNames = Settings.getFavCatDisplay()
                         val items = arrayOfNulls<String>(12)
                         val slotIds = IntArray(12)
-                        items[0] = getString(R.string.let_me_select)
+                        items[0] = getString(R.string.fav_manage_default_slot_none)
                         slotIds[0] = Settings.INVALID_DEFAULT_FAV_SLOT
                         items[1] = getString(R.string.local_favorites)
-                        slotIds[1] = FavListUrlBuilder.FAV_CAT_LOCAL
+                        slotIds[1] = FavoriteSlotDialog.LOCAL
                         for (i in order.indices) {
                             val slotId = order[i]
                             items[i + 2] = displayNames[slotId]

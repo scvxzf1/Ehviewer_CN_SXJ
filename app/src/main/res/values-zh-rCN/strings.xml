@@ -293,6 +293,10 @@
     <string name="fav_manage_slots_drag_desc">拖动排序</string>
     <string name="fav_manage_slots_reset">恢复默认</string>
     <string name="fav_manage_slots_saved">收藏夹设置已保存</string>
+    <string name="fav_manage_default_slot_title">默认收藏夹（记住的选择）</string>
+    <string name="fav_manage_default_slot_none">每次添加时让我选择（未记住）</string>
+    <string name="fav_manage_default_slot_clear">取消记住</string>
+    <string name="fav_manage_default_slot_choose">选择默认</string>
     <string name="settings_tag_translation">标签翻译</string>
     <string name="settings_tag_display_mode">标签显示模式</string>
     <string name="settings_tag_display_mode_en">仅英文 (en)</string>

@@ -18,6 +18,7 @@ import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.view.isVisible
 import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -68,6 +69,7 @@ object FavoritesManageDialog {
         val aliases = Settings.getFavCatAliases()
         val counts = Settings.getFavCount()
         val initialOrder = Settings.getFavSlotOrder()
+        var pendingDefaultSlot = Settings.getDefaultFavSlot()
 
         val entries = MutableList(10) { idx ->
             val slotId = initialOrder[idx]
@@ -81,12 +83,83 @@ object FavoritesManageDialog {
         }
 
         // Constrain dialog list height so bottom buttons remain visible on compact screens.
-        val maxListHeight = (dialogContext.resources.displayMetrics.heightPixels * 0.56f).toInt()
+        val maxListHeight = (dialogContext.resources.displayMetrics.heightPixels * 0.48f).toInt()
         binding.slotList.layoutManager = LinearLayoutManager(dialogContext)
         (binding.slotList.itemAnimator as? SimpleItemAnimator)?.supportsChangeAnimations = false
         binding.slotList.layoutParams = binding.slotList.layoutParams.apply {
             height = maxListHeight
         }
+
+        fun renderDefaultSlot() {
+            val remembered = pendingDefaultSlot in FavoriteSlotDialog.LOCAL..9
+            val dotSize = (10 * dialogContext.resources.displayMetrics.density).toInt()
+            val strokeColor = AttrResources.getAttrColor(dialogContext, android.R.attr.textColorSecondary)
+            when {
+                pendingDefaultSlot == FavoriteSlotDialog.LOCAL -> {
+                    binding.defaultSlotDot.isVisible = true
+                    binding.defaultSlotDot.background = FavoriteSlotDialog.createColorDot(
+                        android.graphics.Color.GRAY,
+                        strokeColor,
+                        dotSize
+                    )
+                    binding.defaultSlotValue.setText(R.string.local_favorites)
+                }
+                pendingDefaultSlot in 0..9 -> {
+                    val entry = entries.firstOrNull { it.slotId == pendingDefaultSlot }
+                    binding.defaultSlotDot.isVisible = true
+                    binding.defaultSlotDot.background = FavoriteSlotDialog.createColorDot(
+                        FavoriteSlotDialog.colorForSlot(pendingDefaultSlot),
+                        strokeColor,
+                        dotSize
+                    )
+                    binding.defaultSlotValue.text = entry?.displayName ?: "Favorites $pendingDefaultSlot"
+                }
+                else -> {
+                    binding.defaultSlotDot.isVisible = false
+                    binding.defaultSlotValue.setText(R.string.fav_manage_default_slot_none)
+                }
+            }
+            binding.defaultSlotAction.setText(
+                if (remembered) R.string.fav_manage_default_slot_clear else R.string.fav_manage_default_slot_choose
+            )
+        }
+
+        fun showDefaultSlotPicker() {
+            if (isActivityUnavailable(context)) return
+            val items = arrayOfNulls<String>(12)
+            val slotIds = IntArray(12)
+            items[0] = context.getString(R.string.fav_manage_default_slot_none)
+            slotIds[0] = Settings.INVALID_DEFAULT_FAV_SLOT
+            items[1] = context.getString(R.string.local_favorites)
+            slotIds[1] = FavoriteSlotDialog.LOCAL
+            for (i in entries.indices) {
+                items[i + 2] = entries[i].displayName
+                slotIds[i + 2] = entries[i].slotId
+            }
+            val checkedIndex = slotIds.indexOf(pendingDefaultSlot).takeIf { it >= 0 } ?: 0
+            AlertDialog.Builder(context)
+                .setTitle(R.string.default_favorites_collection)
+                .setSingleChoiceItems(items, checkedIndex) { d, which ->
+                    if (which in slotIds.indices) {
+                        pendingDefaultSlot = slotIds[which]
+                        renderDefaultSlot()
+                    }
+                    d.dismiss()
+                }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        }
+
+        binding.defaultSlotRow.setOnClickListener { showDefaultSlotPicker() }
+        binding.defaultSlotAction.setOnClickListener {
+            if (pendingDefaultSlot in FavoriteSlotDialog.LOCAL..9) {
+                pendingDefaultSlot = Settings.INVALID_DEFAULT_FAV_SLOT
+                renderDefaultSlot()
+            } else {
+                showDefaultSlotPicker()
+            }
+        }
+        renderDefaultSlot()
 
         var itemTouchHelper: ItemTouchHelper? = null
         lateinit var adapter: ManageAdapter
@@ -126,6 +199,7 @@ object FavoritesManageDialog {
                     entry.alias = if (raw.isEmpty() || raw == entry.cloudName) "" else raw
                     val idx = entries.indexOf(entry)
                     if (idx >= 0) adapter.notifyItemChanged(idx)
+                    renderDefaultSlot()
                     binding.slotList.post {
                         binding.slotList.requestLayout()
                     }
@@ -135,6 +209,7 @@ object FavoritesManageDialog {
                     entry.alias = ""
                     val idx = entries.indexOf(entry)
                     if (idx >= 0) adapter.notifyItemChanged(idx)
+                    renderDefaultSlot()
                     binding.slotList.post {
                         binding.slotList.requestLayout()
                     }
@@ -229,6 +304,7 @@ object FavoritesManageDialog {
             }
             Settings.putFavSlotOrder(newOrder)
             Settings.putFavCatAliases(newAliases)
+            Settings.putDefaultFavSlot(pendingDefaultSlot)
             dialog.dismiss()
             Toast.makeText(context, R.string.fav_manage_slots_saved, Toast.LENGTH_SHORT).show()
             onSaved.run()
@@ -239,6 +315,8 @@ object FavoritesManageDialog {
             for (entry in entries) {
                 entry.alias = ""
             }
+            pendingDefaultSlot = Settings.INVALID_DEFAULT_FAV_SLOT
+            renderDefaultSlot()
             adapter.notifyDataSetChanged()
             binding.slotList.scrollToPosition(0)
         }

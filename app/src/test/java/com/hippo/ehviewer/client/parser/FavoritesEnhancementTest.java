@@ -58,6 +58,14 @@ public class FavoritesEnhancementTest {
         assertTrue(detail.isFavorited);
         assertEquals(6, detail.favoriteSlot);
         assertEquals("Slot Six", detail.favoriteName);
+
+        Document favBySprite = Jsoup.parse(
+                "<div id=\"gdf\"><div class=\"i\" style=\"background-image:url(https://ehgt.org/g/fav.png); background-position:0px -21px\"></div>Favorites 1</div>"
+        );
+        GalleryDetailParser.parseFavorite(detail, favBySprite.getElementById("gdf"));
+        assertTrue(detail.isFavorited);
+        assertEquals(1, detail.favoriteSlot);
+        assertEquals("Favorites 1", detail.favoriteName);
     }
 
     @Test

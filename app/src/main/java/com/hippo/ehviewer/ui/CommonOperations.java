@@ -72,6 +72,16 @@ public final class CommonOperations {
                 if (detail.favoriteSlot >= 0 && detail.favoriteSlot <= 9) {
                     return detail.favoriteSlot;
                 }
+                if (detail.favoriteName != null) {
+                    String target = detail.favoriteName.trim();
+                    String[] favCat = Settings.getFavCat();
+                    for (int i = 0; i < favCat.length && i < 10; i++) {
+                        if (favCat[i] != null && favCat[i].trim().equalsIgnoreCase(target)) {
+                            detail.favoriteSlot = i;
+                            return i;
+                        }
+                    }
+                }
                 return FavoriteSlotDialog.UNKNOWN_CLOUD;
             }
             return isLocal ? FavoriteSlotDialog.LOCAL : FavoriteSlotDialog.NONE;

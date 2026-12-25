@@ -1,6 +1,8 @@
 package com.hippo.ehviewer.ui.dialog
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.DialogInterface
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -60,6 +62,17 @@ object FavoriteSlotDialog {
         }
     }
 
+    private fun isActivityUnavailable(context: Context): Boolean {
+        var ctx: Context? = context
+        while (ctx is ContextWrapper) {
+            if (ctx is Activity) {
+                return ctx.isFinishing || ctx.isDestroyed
+            }
+            ctx = ctx.baseContext
+        }
+        return false
+    }
+
     @JvmStatic
     fun showMove(
         context: Context,
@@ -68,6 +81,10 @@ object FavoriteSlotDialog {
         onSelect: (Int) -> Unit,
         onCancel: Runnable? = null
     ) {
+        if (isActivityUnavailable(context)) {
+            onCancel?.run()
+            return
+        }
         val builder = AlertDialog.Builder(context)
         val inflater = LayoutInflater.from(builder.context)
         val view = DialogFavoriteSlotBinding.inflate(inflater)
@@ -117,6 +134,10 @@ object FavoriteSlotDialog {
 
     @JvmStatic
     fun show(context: Context, info: GalleryInfo, current: Int, listener: Listener, onCancel: Runnable) {
+        if (isActivityUnavailable(context)) {
+            onCancel.run()
+            return
+        }
         val managing = current != NONE
         val builder = AlertDialog.Builder(context)
         val inflater = LayoutInflater.from(builder.context)
@@ -183,7 +204,7 @@ object FavoriteSlotDialog {
             view.noteStatus.isEnabled = false
             pending = fetchNote(context, info) { favorite ->
                 view.root.post {
-                    if (!dialog.isShowing) return@post
+                    if (isActivityUnavailable(context) || !dialog.isShowing) return@post
                     pending = null
                     if (favorite == null) {
                         view.noteStatus.setText(R.string.fav_dialog_retry)
@@ -228,7 +249,7 @@ object FavoriteSlotDialog {
                             ?.toIntOrNull()?.takeIf { id -> id in colors.indices }
                         CloudFavorite(slot, note)
                     }
-                } catch (e: IOException) {
+                } catch (e: Exception) {
                     null
                 }
                 complete(favorite)

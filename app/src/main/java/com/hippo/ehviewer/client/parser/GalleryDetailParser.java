@@ -312,6 +312,10 @@ public class GalleryDetailParser {
     private static final Pattern FAVORITE_COLOR = Pattern.compile(
             "(?:^|;)\\s*background-color\\s*:\\s*rgba?\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)\\s*[,)]",
             Pattern.CASE_INSENSITIVE);
+    private static final Pattern FAVORITE_POSITION = Pattern.compile(
+            "(?:^|;)\\s*background-position\\s*:\\s*(?:0|-?\\d+(?:px|%)|left|center|right)\\s+"
+                    + "-([0-9]{1,3})px\\s*(?:!important\\s*)?(?:;|$)",
+            Pattern.CASE_INSENSITIVE);
 
     static void parseFavorite(GalleryDetail detail, @Nullable Element gdf) {
         String name = gdf == null ? "" : gdf.text().trim();
@@ -326,7 +330,8 @@ public class GalleryDetailParser {
             detail.favoriteSlot = category;
             return;
         }
-        for (Element element : gdf.select("[style]")) {
+        Elements styled = gdf.select("[style]");
+        for (Element element : styled) {
             Matcher color = FAVORITE_COLOR.matcher(element.attr("style"));
             if (color.find()) {
                 String rgb = color.group(1) + "," + color.group(2) + "," + color.group(3);
@@ -335,6 +340,17 @@ public class GalleryDetailParser {
                         detail.favoriteSlot = slot;
                         return;
                     }
+                }
+            }
+        }
+        // The first favorite icon is at -2px, with subsequent rows exactly 19px apart.
+        for (Element element : styled) {
+            Matcher position = FAVORITE_POSITION.matcher(element.attr("style"));
+            if (position.find()) {
+                int offset = Integer.parseInt(position.group(1)) - 2;
+                if (offset >= 0 && offset % 19 == 0 && offset / 19 < FAVORITE_COLORS.length) {
+                    detail.favoriteSlot = offset / 19;
+                    return;
                 }
             }
         }

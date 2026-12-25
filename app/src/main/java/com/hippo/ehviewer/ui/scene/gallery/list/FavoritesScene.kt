@@ -468,6 +468,12 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
         builder.setKeyword(null)
         builder.setIndex(0)
         builder.setFavCat(newFavCat)
+        mResult = null
+        helper.mPages = 0
+        helper.firstHref = null
+        helper.prevHref = null
+        helper.nextHref = null
+        helper.lastHref = null
         updateSearchBar()
         mDrawerAdapter?.notifyDataSetChanged()
         helper.refresh()
@@ -560,12 +566,13 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
             mShowcaseView = null
         }
 
-        if (null != mHelper) {
-            mHelper!!.destroy()
-            if (1 == mHelper!!.getShownViewIndex()) {
+        mHelper?.let { helper ->
+            helper.destroy()
+            if (1 == helper.getShownViewIndex()) {
                 mHasFirstRefresh = false
             }
         }
+        mHelper = null
         if (null != mRecyclerView) {
             mRecyclerView!!.stopScroll()
             mRecyclerView = null
@@ -942,7 +949,10 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
         }
         jumpSelectorDialog!!.dismiss()
         mHelper!!.nextHref = mUrlBuilder!!.jumpHrefBuild(mHelper!!.nextHref, urlAppend)
-        mHelper!!.goTo(-996)
+        // A date jump starts a new page window. Keep its indexes non-negative at the end.
+        mHelper!!.doGetData(
+            ContentLayout.ContentHelper.TYPE_SOMEWHERE, 0, ContentLayout.ContentHelper.REFRESH_TYPE_HEADER
+        )
     }
 
     @Implemented(OnClickFabListener::class)
@@ -1194,9 +1204,8 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
     }
 
     private fun onGetFavoritesSuccess(result: FavoritesParser.Result, taskId: Int) {
-        if (mHelper != null && mSearchBarMover != null &&
-            mHelper!!.isCurrentTask(taskId)
-        ) {
+        val helper = mHelper ?: return
+        if (mSearchBarMover != null && helper.isCurrentTask(taskId)) {
             mResult = result
             if (result.catArray != null && result.catArray.size == 10) {
                 if (mFavCatArray == null || mFavCatArray!!.size != 10) {
@@ -1216,7 +1225,14 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
             }
 
             updateSearchBar()
-            mHelper!!.onGetPageData(taskId, result, result.galleryInfoList)
+            // Either -1 triggers auto-loading. Only mPages needs it while a cursor exists.
+            if (result.nextPage == -1) result.nextPage = 0
+            if (result.pages == -1 && result.nextHref.isNullOrBlank()) {
+                result.pages = 1 // ContentLayout expands this to the loaded end on append.
+            }
+            helper.onGetPageData(taskId, result, result.galleryInfoList)
+            // Prepending changes the page count but retains the trailing cursor.
+            if (!helper.nextHref.isNullOrBlank()) helper.mPages = -1
 
             if (mDrawerAdapter != null) {
                 mDrawerAdapter!!.notifyDataSetChanged()
@@ -1353,6 +1369,10 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
 
     private inner class FavoritesHelper : GalleryInfoContentHelper() {
         override fun getPageData(taskId: Int, type: Int, page: Int) {
+            if (type == TYPE_SOMEWHERE && mPages < 0) {
+                getExPageData(type, taskId, page)
+                return
+            }
             val activity = getActivity2()
             if (null == activity || null == mUrlBuilder || null == mClient) {
                 return
@@ -1473,9 +1493,10 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
 
         override fun getExPageData(pageAction: Int, taskId: Int, page: Int) {
             val activity = getActivity2()
-            if (null == activity || null == mUrlBuilder || null == mClient) {
+            if (mHelper !== this || activity == null || mUrlBuilder == null || mClient == null) {
                 return
             }
+            val context = getContext() ?: return
 
             if (mEnableModify) {
                 mEnableModify = false
@@ -1551,17 +1572,11 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
                     }
                 })
             } else {
-//                String url = mUrlBuilder.build();
-//                String url = mResult.nextHref;
-                val url = mUrlBuilder!!.build(pageAction, mHelper)
-                if (url == null || url.isEmpty()) {
-                    Toast.makeText(
-                        getContext(),
-                        R.string.gallery_list_action_url_missed,
-                        Toast.LENGTH_LONG
-                    ).show()
-                    if (mHelper != null) {
-                        mHelper!!.cancelCurrentTask()
+                val url = mUrlBuilder!!.build(pageAction, this)
+                if (url.isNullOrBlank()) {
+                    cancelCurrentTask()
+                    if (pageAction != GOTO_NEXT_PAGE) {
+                        Toast.makeText(context, R.string.gallery_list_action_url_missed, Toast.LENGTH_LONG).show()
                     }
                     return
                 }
@@ -1695,7 +1710,11 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
                 if (mLocal) {
                     scene.onGetFavoritesLocal(mKeyword, mTaskId)
                 } else {
-                    scene.onGetFavoritesSuccess(result!!, mTaskId)
+                    if (result == null) {
+                        scene.onGetFavoritesFailure(null, mTaskId)
+                    } else {
+                        scene.onGetFavoritesSuccess(result, mTaskId)
+                    }
                 }
             }
         }
@@ -1809,7 +1828,7 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
 
         @Deprecated("Deprecated in Java")
         override fun onProgressUpdate(vararg values: Void?) {
-            mHelper!!.showProgressBar(true)
+            mHelper?.showProgressBar(true)
         }
 
         @Deprecated("Deprecated in Java")
@@ -1817,7 +1836,7 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
             super.onPostExecute(info)
 
             //抄onItemClick(EasyRecyclerView parent, View view, int position, long id)的跳轉功能
-            if (info == null) return
+            if (info == null || mHelper == null) return
             val args = Bundle()
             args.putString(GalleryDetailScene.KEY_ACTION, GalleryDetailScene.ACTION_GALLERY_INFO)
             args.putParcelable(GalleryDetailScene.KEY_GALLERY_INFO, info)

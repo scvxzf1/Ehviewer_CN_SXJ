@@ -87,6 +87,11 @@ class AppUpdater(private val name: String, source: BufferedSource) {
 
         @JvmStatic
         fun update(activity: Activity, manualChecking: Boolean) {
+            val isForkBuild = BuildConfig.VERSION_NAME.contains("-favplus") ||
+                BuildConfig.APPLICATION_ID.contains(".favplus")
+            if (isForkBuild && !manualChecking) {
+                return
+            }
             val urls = getMetadata(activity)
             if (urls == null || urls.size != 2) {
                 // Clear tags if it's not possible
@@ -218,8 +223,8 @@ class AppUpdater(private val name: String, source: BufferedSource) {
                 return if (updateResult < 0) {
                     true
                 } else currentVersionCode < remoteVersionCode
-            } catch (e: JSONException) {
-                Log.e(TAG, e.message, e)
+            } catch (e: Exception) {
+                Log.e(TAG, e.message ?: "AppUpdater checkData error", e)
                 Analytics.recordException(e)
                 return false
             }

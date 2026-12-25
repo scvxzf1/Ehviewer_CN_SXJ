@@ -45,10 +45,12 @@
             android:id="@+id/favorites_switcher_bar"
             android:layout_width="match_parent"
             android:layout_height="44dp"
+            android:layout_marginStart="@dimen/gallery_search_bar_margin_h"
+            android:layout_marginEnd="@dimen/gallery_search_bar_margin_h"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="6dp"
-            android:paddingEnd="4dp">
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp">
 
             <HorizontalScrollView
                 android:id="@+id/favorites_switcher_scroll"

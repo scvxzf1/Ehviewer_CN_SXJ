@@ -1,5 +1,6 @@
 package com.hippo.ehviewer.client.parser;
 
+import com.hippo.ehviewer.Settings;
 import com.hippo.ehviewer.client.EhEngine;
 import com.hippo.ehviewer.client.data.GalleryDetail;
 import com.hippo.util.AppHelper;
@@ -8,6 +9,7 @@ import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.junit.Test;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -85,5 +87,33 @@ public class FavoritesEnhancementTest {
         assertEquals(1, AppHelper.compareVersion("2.0.2.11-favplus.2", "2.0.2.11"));
         assertEquals(-1, AppHelper.compareVersion("2.0.2.11-favplus.2", "2.0.2.12"));
         assertEquals(0, AppHelper.compareVersion("v2.0.2.11", "2.0.2.11"));
+    }
+
+    @Test
+    public void testFavSlotOrderSanitizeAndSerialize() {
+        assertArrayEquals(
+                new int[]{0, 1, 2, 3, 4, 5, 6, 7, 8, 9},
+                Settings.sanitizeFavSlotOrder(null)
+        );
+        assertArrayEquals(
+                new int[]{3, 1, 0, 2, 4, 5, 6, 7, 8, 9},
+                Settings.sanitizeFavSlotOrder("3, 1, 1, bad, 99, -1, 0, 2")
+        );
+        assertEquals(
+                "9,2,0,1,3,4,5,6,7,8",
+                Settings.serializeFavSlotOrder(new int[]{9, 2, 2, 42, -5})
+        );
+    }
+
+    @Test
+    public void testResolveFavDisplayNames() {
+        String[] cloud = new String[]{"Cloud 0", "Cloud 1", "", null, "C4", "C5", "C6", "C7", "C8", "C9"};
+        String[] alias = new String[]{"  Main  ", "", "   ", "Custom 3", null, "", "", "", "", ""};
+        String[] resolved = Settings.resolveFavDisplayNames(cloud, alias);
+        assertEquals("Main", resolved[0]);
+        assertEquals("Cloud 1", resolved[1]);
+        assertEquals("Favorites 2", resolved[2]);
+        assertEquals("Custom 3", resolved[3]);
+        assertEquals("C4", resolved[4]);
     }
 }

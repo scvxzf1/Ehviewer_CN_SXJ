@@ -43,12 +43,15 @@ object FavoriteSlotDialog {
     }
 
     fun slots(context: Context): List<Slot> {
-        val names = Settings.getFavCat()
+        val names = Settings.getFavCatDisplay()
         val counts = Settings.getFavCount()
+        val order = Settings.getFavSlotOrder()
         return buildList {
             add(Slot(LOCAL, context.getString(R.string.local_favorites), Settings.getFavLocalCount(), Color.GRAY))
-            for (id in colors.indices) {
-                add(Slot(id, names[id], counts[id], colorForSlot(id)))
+            for (id in order) {
+                if (id in colors.indices) {
+                    add(Slot(id, names[id], counts[id], colorForSlot(id)))
+                }
             }
         }
     }

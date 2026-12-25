@@ -372,6 +372,15 @@
     <string name="fav_switcher_local">Local</string>
     <string name="fav_switcher_open_drawer">Manage collections</string>
     <string name="fav_switcher_partial_move">Moved %1$d/%2$d to cloud; failed items stayed in local favorites</string>
+    <string name="fav_manage_slots_title">Collection order &amp; names</string>
+    <string name="fav_manage_slots_hint">Drag the handle (or long-press) to reorder. Tap a row to rename locally; leave blank to use the cloud name.</string>
+    <string name="fav_manage_slots_rename">Rename collection</string>
+    <string name="fav_manage_slots_rename_hint">Cloud name: %1$s</string>
+    <string name="fav_manage_slots_slot_label">Slot #%1$d</string>
+    <string name="fav_manage_slots_slot_customized">Slot #%1$d · Cloud: %2$s</string>
+    <string name="fav_manage_slots_drag_desc">Drag to reorder</string>
+    <string name="fav_manage_slots_reset">Reset</string>
+    <string name="fav_manage_slots_saved">Collection settings saved</string>
     <string name="add_to_favorite_success">Added to favorites</string>
     <string name="remove_from_favorite_success">Removed from favorites</string>
     <string name="add_to_favorite_failure">Failed to add to favorites</string>

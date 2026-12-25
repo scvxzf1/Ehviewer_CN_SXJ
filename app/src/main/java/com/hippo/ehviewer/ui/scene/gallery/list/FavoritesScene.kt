@@ -22,9 +22,11 @@ import android.content.DialogInterface
 import android.content.res.Resources
 import android.graphics.Color
 import android.graphics.Point
+import android.graphics.Rect
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.AsyncTask
+import android.os.Build
 import android.os.Bundle
 import android.text.InputType
 import android.text.Spannable
@@ -35,6 +37,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MenuItem
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
@@ -78,6 +81,7 @@ import com.hippo.ehviewer.ui.annotation.ViewLifeCircle
 import com.hippo.ehviewer.ui.annotation.WholeLifeCircle
 import com.hippo.ehviewer.ui.dialog.FavoriteListSortDialog
 import com.hippo.ehviewer.ui.dialog.FavoriteSlotDialog
+import com.hippo.ehviewer.ui.dialog.FavoritesManageDialog
 import com.hippo.ehviewer.ui.scene.BaseScene
 import com.hippo.ehviewer.ui.scene.EhCallback
 import com.hippo.ehviewer.ui.scene.gallery.detail.GalleryDetailScene
@@ -117,6 +121,9 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
     private var mTopHeader: View? = null
 
     @ViewLifeCircle
+    private var mSwitcherBar: View? = null
+
+    @ViewLifeCircle
     private var mSwitcherScroll: HorizontalScrollView? = null
 
     @ViewLifeCircle
@@ -154,6 +161,9 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
 
     @WholeLifeCircle
     private var mFavCountArray: IntArray? = null
+
+    @WholeLifeCircle
+    private var mFavSlotOrder: IntArray = IntArray(10) { it }
 
     @WholeLifeCircle
     private var mUrlBuilder: FavListUrlBuilder? = null
@@ -214,6 +224,7 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
         mClient = EhApplication.getEhClient(context)
         mFavCatArray = Settings.getFavCat()
         mFavCountArray = Settings.getFavCount()
+        mFavSlotOrder = Settings.getFavSlotOrder()
         mFavLocalCount = Settings.getFavLocalCount()
         mFavCountSum = Settings.getFavCloudCount()
 
@@ -278,11 +289,34 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
         val fastScroller = contentLayout.getFastScroller()
         val refreshLayout = contentLayout.getRefreshLayout()
         mTopHeader = ViewUtils.`$$`(view, R.id.favorites_top_header)
+        mSwitcherBar = ViewUtils.`$$`(view, R.id.favorites_switcher_bar)
         mSearchBar = ViewUtils.`$$`(view, R.id.search_bar) as SearchBar
         mSwitcherScroll = ViewUtils.`$$`(view, R.id.favorites_switcher_scroll) as HorizontalScrollView
         mSwitcherContainer = ViewUtils.`$$`(view, R.id.favorites_switcher_container) as LinearLayout
         mDrawerButton = ViewUtils.`$$`(view, R.id.favorites_switcher_drawer_btn) as ImageButton
         mFabLayout = ViewUtils.`$$`(view, R.id.fab_layout) as FabLayout
+
+        mSwitcherBar?.let { bar ->
+            mDrawerLayout?.addDrawerSwipeExclusionView(bar)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                bar.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+                    if (v.width > 0 && v.height > 0) {
+                        v.systemGestureExclusionRects = listOf(Rect(0, 0, v.width, v.height))
+                    }
+                }
+            }
+        }
+        mSwitcherScroll?.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    v.parent?.requestDisallowInterceptTouchEvent(false)
+                }
+            }
+            false
+        }
 
         val context = getEHContext()
         AssertUtils.assertNotNull(context)
@@ -413,7 +447,7 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
         val favCat = mUrlBuilder!!.getFavCat()
         val favCatName: String?
         if (favCat >= 0 && favCat < 10) {
-            favCatName = mFavCatArray!![favCat]
+            favCatName = Settings.getFavCatDisplayName(favCat)
         } else if (favCat == FavListUrlBuilder.FAV_CAT_LOCAL) {
             favCatName = getString(R.string.local_favorites)
         } else {
@@ -497,10 +531,11 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
         val entries = ArrayList<Triple<Int, String, Int>>(12)
         entries.add(Triple(FavListUrlBuilder.FAV_CAT_LOCAL, getString(R.string.fav_switcher_local), mFavLocalCount))
         entries.add(Triple(FavListUrlBuilder.FAV_CAT_ALL, getString(R.string.fav_switcher_all_cloud), mFavCountSum))
-        val cats = mFavCatArray
+        val displayNames = Settings.getFavCatDisplay()
         val counts = mFavCountArray
-        for (i in 0..9) {
-            val name = cats?.getOrNull(i)?.takeIf { it.isNotBlank() } ?: "Favorites $i"
+        val order = mFavSlotOrder
+        for (i in order) {
+            val name = displayNames.getOrNull(i)?.takeIf { it.isNotBlank() } ?: "Favorites $i"
             val count = counts?.getOrNull(i) ?: 0
             entries.add(Triple(i, name, count))
         }
@@ -584,6 +619,10 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
 
         mAdapter = null
 
+        mSwitcherBar?.let { bar ->
+            mDrawerLayout?.removeDrawerSwipeExclusionView(bar)
+        }
+        mSwitcherBar = null
         mSearchBar = null
         mTopHeader = null
         mSwitcherScroll = null
@@ -613,19 +652,41 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
             override fun onMenuItemClick(item: MenuItem): Boolean {
                 val id = item.getItemId()
                 when (id) {
+                    R.id.action_manage_favorites_slots -> {
+                        FavoritesManageDialog.show(context!!) {
+                            mFavCatArray = Settings.getFavCat()
+                            mFavSlotOrder = Settings.getFavSlotOrder()
+                            mOldFavCat = null
+                            updateSearchBar()
+                            mDrawerAdapter?.notifyDataSetChanged()
+                        }
+                        return true
+                    }
+
                     R.id.action_default_favorites_slot -> {
+                        val order = Settings.getFavSlotOrder()
+                        val displayNames = Settings.getFavCatDisplay()
                         val items = arrayOfNulls<String>(12)
+                        val slotIds = IntArray(12)
                         items[0] = getString(R.string.let_me_select)
+                        slotIds[0] = Settings.INVALID_DEFAULT_FAV_SLOT
                         items[1] = getString(R.string.local_favorites)
-                        val favCat = Settings.getFavCat()
-                        System.arraycopy(favCat, 0, items, 2, 10)
+                        slotIds[1] = FavListUrlBuilder.FAV_CAT_LOCAL
+                        for (i in order.indices) {
+                            val slotId = order[i]
+                            items[i + 2] = displayNames[slotId]
+                            slotIds[i + 2] = slotId
+                        }
+                        val currentDefault = Settings.getDefaultFavSlot()
+                        val checkedIndex = slotIds.indexOf(currentDefault).takeIf { it >= 0 } ?: 0
                         AlertDialog.Builder(context!!)
                             .setTitle(R.string.default_favorites_collection)
-                            .setItems(items, object : DialogInterface.OnClickListener {
-                                override fun onClick(dialog: DialogInterface?, which: Int) {
-                                    Settings.putDefaultFavSlot(which - 2)
+                            .setSingleChoiceItems(items, checkedIndex) { dialog, which ->
+                                if (which in slotIds.indices) {
+                                    Settings.putDefaultFavSlot(slotIds[which])
                                 }
-                            }).show()
+                                dialog.dismiss()
+                            }.show()
                         return true
                     }
                 }
@@ -706,8 +767,12 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
                 return true
             }
 
-            // Local favorite position is 0, All favorite position is 1, so position - 2 is OK
-            val newFavCat = position - 2
+            // Local favorite position is 0, All favorite position is 1, cloud slots follow custom order
+            val newFavCat = when (position) {
+                0 -> FavListUrlBuilder.FAV_CAT_LOCAL
+                1 -> FavListUrlBuilder.FAV_CAT_ALL
+                else -> mFavSlotOrder.getOrElse(position - 2) { position - 2 }
+            }
             selectFavCat(newFavCat)
             closeDrawer(Gravity.RIGHT)
         } else {
@@ -1881,7 +1946,11 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
         override fun onBindViewHolder(holder: FavDrawerHolder, position: Int) {
             val ctx = holder.itemView.context
             val activeCat = mUrlBuilder?.getFavCat()
-            val itemCat = position - 2
+            val itemCat = when (position) {
+                0 -> FavListUrlBuilder.FAV_CAT_LOCAL
+                1 -> FavListUrlBuilder.FAV_CAT_ALL
+                else -> mFavSlotOrder.getOrElse(position - 2) { position - 2 }
+            }
             val isSelected = (itemCat == activeCat)
             val accentColor = AttrResources.getAttrColor(ctx, androidx.appcompat.R.attr.colorAccent)
             val textPrimary = AttrResources.getAttrColor(ctx, android.R.attr.textColorPrimary)
@@ -1899,8 +1968,8 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
                 holder.value.setText(mFavCountSum.toString())
                 holder.itemView.setEnabled(true)
             } else {
-                val slot = position - 2
-                if (null == mFavCatArray || null == mFavCountArray || mFavCatArray!!.size <= slot || mFavCountArray!!.size <= slot) {
+                val slot = itemCat
+                if (slot !in 0..9 || null == mFavCountArray || mFavCountArray!!.size <= slot) {
                     return
                 }
                 holder.colorDot.visibility = View.VISIBLE
@@ -1909,7 +1978,7 @@ class FavoritesScene : BaseScene(), EasyRecyclerView.OnItemClickListener,
                     textSecondary,
                     dotSize
                 )
-                holder.key.setText(mFavCatArray!![slot])
+                holder.key.setText(Settings.getFavCatDisplayName(slot))
                 holder.value.setText(mFavCountArray!![slot].toString())
                 holder.itemView.setEnabled(true)
             }

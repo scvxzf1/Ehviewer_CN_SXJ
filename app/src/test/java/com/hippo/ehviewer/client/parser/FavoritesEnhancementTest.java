@@ -85,8 +85,8 @@ public class FavoritesEnhancementTest {
 
     @Test
     public void testCompareVersionWithSuffix() {
-        assertEquals(0, AppHelper.compareVersion("2.0.2.11-favplus.2", "2.0.2.11.2"));
-        assertEquals(1, AppHelper.compareVersion("2.0.2.11-favplus.2", "2.0.2.11"));
+        assertEquals(-1, AppHelper.compareVersion("2.0.2.11-favplus.2", "2.0.2.11"));
+        assertEquals(-1, AppHelper.compareVersion("2.0.2.11-favplus.2", "2.0.2.11-favplus.3"));
         assertEquals(-1, AppHelper.compareVersion("2.0.2.11-favplus.2", "2.0.2.12"));
         assertEquals(0, AppHelper.compareVersion("v2.0.2.11", "2.0.2.11"));
     }

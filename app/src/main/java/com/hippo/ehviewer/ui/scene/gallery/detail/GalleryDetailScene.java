@@ -65,6 +65,7 @@ import com.hippo.drawerlayout.DrawerLayout;
 import com.hippo.ehviewer.Analytics;
 import com.hippo.ehviewer.AppConfig;
 import com.hippo.ehviewer.EhApplication;
+import com.hippo.ehviewer.FavouriteStatusRouter;
 import com.hippo.ehviewer.EhDB;
 import com.hippo.ehviewer.R;
 import com.hippo.ehviewer.Settings;
@@ -294,6 +295,9 @@ public class GalleryDetailScene extends BaseScene implements View.OnClickListene
 
     @Nullable
     private GalleryDetail mGalleryDetail;
+    // A restored detail or one evicted from the LRU can be distinct from the cache entry.
+    private final FavouriteStatusRouter.GalleryLookup favoriteLookup =
+            gid -> mGalleryDetail != null && mGalleryDetail.gid == gid ? mGalleryDetail : null;
     private int mRequestId = IntIdGenerator.INVALID_ID;
 
     @Nullable
@@ -321,7 +325,6 @@ public class GalleryDetailScene extends BaseScene implements View.OnClickListene
     private MainActivity activity;
 
     private ExecutorService executorService;
-    private EhTagDatabase ehTags;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
 
@@ -437,6 +440,7 @@ public class GalleryDetailScene extends BaseScene implements View.OnClickListene
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        EhApplication.getFavouriteStatusRouter().track(favoriteLookup);
 
         if (savedInstanceState == null) {
             onInit();
@@ -690,11 +694,17 @@ public class GalleryDetailScene extends BaseScene implements View.OnClickListene
     @Override
     public void onViewCreated(View view, @Nullable Bundle savedInstanceState) {
         super.onViewCreated(view, savedInstanceState);
+        EhTagDatabase.observeUpdates(getViewLifecycleOwner(), () -> {
+            if (mGalleryDetail != null && Settings.getShowTagTranslations()) {
+                bindTags(mGalleryDetail.tags);
+            }
+        });
     }
 
     @Override
     public void onResume() {
         super.onResume();
+        updateFavoriteDrawable();
         GalleryInfo info = getGalleryInfo();
         if (info != null && mGalleryDetail != null && mPages != null) {
             bindReadProgress(info);
@@ -702,6 +712,12 @@ public class GalleryDetailScene extends BaseScene implements View.OnClickListene
         if (mGalleryDetail != null && mLastTagDisplayMode != Settings.getTagDisplayMode()) {
             bindTags(mGalleryDetail.tags);
         }
+    }
+
+    @Override
+    public void onDestroy() {
+        EhApplication.getFavouriteStatusRouter().untrack(favoriteLookup);
+        super.onDestroy();
     }
 
     @Override
@@ -983,7 +999,11 @@ public class GalleryDetailScene extends BaseScene implements View.OnClickListene
 
         if (gd.isFavorited || EhDB.containLocalFavorites(gd.gid)) {
             mHeart.setVisibility(View.VISIBLE);
-            if (gd.favoriteName == null) {
+            if (gd.favoriteSlot >= 0 && gd.favoriteSlot <= 9) {
+                String alias = Settings.sanitizeFavAlias(Settings.getFavCatAliases()[gd.favoriteSlot]);
+                String name = TextUtils.isEmpty(gd.favoriteName) ? Settings.getFavCat()[gd.favoriteSlot] : gd.favoriteName;
+                mHeart.setText(alias.isEmpty() ? name : alias);
+            } else if (gd.favoriteName == null) {
                 mHeart.setText(R.string.local_favorites);
             } else {
                 mHeart.setText(gd.favoriteName);
@@ -1111,33 +1131,45 @@ public class GalleryDetailScene extends BaseScene implements View.OnClickListene
 
         int tagDisplayMode = Settings.getTagDisplayMode();
         mLastTagDisplayMode = tagDisplayMode;
-        ehTags = (tagDisplayMode != Settings.TAG_DISPLAY_MODE_EN) ? EhTagDatabase.getInstance(context) : null;
+        EhTagDatabase ehTags = tagDisplayMode != Settings.TAG_DISPLAY_MODE_EN ? EhTagDatabase.getInstance(context) : null;
 
         int colorTag = AttrResources.getAttrColor(context, R.attr.tagBackgroundColor);
         int colorName = AttrResources.getAttrColor(context, R.attr.tagGroupBackgroundColor);
         for (GalleryTagGroup tg : tagGroups) {
+            String groupLabel = TagTranslationUtil.formatNamespace(tg.groupName, ehTags, tagDisplayMode);
+            if (groupLabel.isEmpty()) {
+                continue;
+            }
             LinearLayout ll = (LinearLayout) inflater.inflate(R.layout.gallery_tag_group, mTags, false);
             ll.setOrientation(LinearLayout.HORIZONTAL);
-            mTags.addView(ll);
 
             TextView tgName = (TextView) inflater.inflate(R.layout.item_gallery_tag, ll, false);
             ll.addView(tgName);
-            tgName.setText(TagTranslationUtil.formatNamespace(tg.groupName, ehTags, tagDisplayMode));
+            tgName.setText(groupLabel);
             tgName.setBackgroundDrawable(new RoundSideRectDrawable(colorName));
 
             AutoWrapLayout awl = new AutoWrapLayout(context);
             ll.addView(awl, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             for (int j = 0, z = tg.size(); j < z; j++) {
+                String tagStr = tg.getTagAt(j);
+                String label = TagTranslationUtil.formatTagBody(tg.groupName, tagStr, ehTags, tagDisplayMode);
+                if (label.isEmpty()) {
+                    continue;
+                }
                 TextView tag = (TextView) inflater.inflate(R.layout.item_gallery_tag, awl, false);
                 awl.addView(tag);
-                String tagStr = tg.getTagAt(j);
-
-                tag.setText(TagTranslationUtil.formatTagBody(tg.groupName, tagStr, ehTags, tagDisplayMode));
+                tag.setText(label);
                 tag.setBackgroundDrawable(new RoundSideRectDrawable(colorTag));
                 tag.setTag(R.id.tag, tg.groupName + ":" + tagStr);
                 tag.setOnClickListener(this);
                 tag.setOnLongClickListener(this);
             }
+            if (awl.getChildCount() > 0) {
+                mTags.addView(ll);
+            }
+        }
+        if (mTags.getChildCount() == 1) {
+            mNoTags.setVisibility(View.VISIBLE);
         }
     }
 
@@ -1495,11 +1527,11 @@ public class GalleryDetailScene extends BaseScene implements View.OnClickListene
                 if (isLocal || isCloud) {
                     CommonOperations.manageFavorites(activity, mGalleryDetail,
                             new ModifyFavoritesListener(mContext,
-                                    activity.getStageId(), getTag(), false));
+                                    activity.getStageId(), getTag(), mGalleryDetail));
                 } else {
                     CommonOperations.addToFavorites(activity, mGalleryDetail,
                             new ModifyFavoritesListener(mContext,
-                                    activity.getStageId(), getTag(), false), false);
+                                    activity.getStageId(), getTag(), mGalleryDetail), false);
                 }
                 // Update UI
                 updateFavoriteDrawable();
@@ -1697,11 +1729,8 @@ public class GalleryDetailScene extends BaseScene implements View.OnClickListene
         if (tagDialog == null) {
             tagDialog = new GalleryListSceneDialog(this);
         }
-        if (ehTags == null) {
-            ehTags = EhTagDatabase.getInstance(mContext);
-        }
         tagDialog.setTagName(tag);
-        tagDialog.showTagLongPressDialog(ehTags);
+        tagDialog.showTagLongPressDialog(EhTagDatabase.getInstance(mContext));
     }
 
     @Override
@@ -1732,11 +1761,11 @@ public class GalleryDetailScene extends BaseScene implements View.OnClickListene
                 if (EhDB.containLocalFavorites(mGalleryDetail.gid) || mGalleryDetail.isFavorited) {
                     CommonOperations.manageFavorites(activity, mGalleryDetail,
                             new ModifyFavoritesListener(mContext,
-                                    activity.getStageId(), getTag(), false));
+                                    activity.getStageId(), getTag(), mGalleryDetail));
                 } else {
                     CommonOperations.addToFavorites(activity, mGalleryDetail,
                             new ModifyFavoritesListener(mContext,
-                                    activity.getStageId(), getTag(), false), true);
+                                    activity.getStageId(), getTag(), mGalleryDetail), true);
                 }
                 // Update UI
                 updateFavoriteDrawable();
@@ -1956,28 +1985,6 @@ public class GalleryDetailScene extends BaseScene implements View.OnClickListene
         }
     }
 
-    private void onModifyFavoritesSuccess(boolean addOrRemove) {
-        mModifingFavorites = false;
-        if (mGalleryDetail != null) {
-            if (addOrRemove) {
-                mGalleryDetail.isFavorited = false;
-                mGalleryDetail.favoriteName = null;
-                mGalleryDetail.favoriteSlot = -2;
-            } else {
-                mGalleryDetail.isFavorited = (mGalleryDetail.favoriteSlot >= 0 && mGalleryDetail.favoriteSlot <= 9);
-            }
-            updateFavoriteDrawable();
-        }
-    }
-
-    private void onModifyFavoritesFailure(boolean addOrRemove) {
-        mModifingFavorites = false;
-    }
-
-    private void onModifyFavoritesCancel(boolean addOrRemove) {
-        mModifingFavorites = false;
-    }
-
     private record ExitTransaction(View mThumb) implements TransitionHelper {
 
         @Override
@@ -2006,41 +2013,36 @@ public class GalleryDetailScene extends BaseScene implements View.OnClickListene
 
     private static class ModifyFavoritesListener extends EhCallback<GalleryDetailScene, Void> {
 
-        private final boolean mAddOrRemove;
+        private final GalleryDetail detail;
 
-        /**
-         * @param addOrRemove false for add, true for remove
-         */
-        public ModifyFavoritesListener(Context context, int stageId, String sceneTag, boolean addOrRemove) {
+        ModifyFavoritesListener(Context context, int stageId, String sceneTag, GalleryDetail detail) {
             super(context, stageId, sceneTag);
-            mAddOrRemove = addOrRemove;
+            this.detail = detail;
         }
 
         @Override
         public void onSuccess(Void result) {
-            showTip(mAddOrRemove ? R.string.remove_from_favorite_success :
-                    R.string.add_to_favorite_success, LENGTH_SHORT);
-            GalleryDetailScene scene = getScene();
-            if (scene != null) {
-                scene.onModifyFavoritesSuccess(mAddOrRemove);
-            }
+            showTip(detail.favoriteSlot == -2 ? R.string.remove_from_favorite_success :
+                    R.string.fav_dialog_saved, LENGTH_SHORT);
+            finish();
         }
 
         @Override
         public void onFailure(Exception e) {
-            showTip(mAddOrRemove ? R.string.remove_from_favorite_failure :
-                    R.string.add_to_favorite_failure, LENGTH_LONG);
-            GalleryDetailScene scene = getScene();
-            if (scene != null) {
-                scene.onModifyFavoritesFailure(mAddOrRemove);
-            }
+            showTip(R.string.fav_dialog_failure, LENGTH_LONG);
+            finish();
         }
 
         @Override
         public void onCancel() {
+            finish();
+        }
+
+        private void finish() {
             GalleryDetailScene scene = getScene();
             if (scene != null) {
-                scene.onModifyFavoritesCancel(mAddOrRemove);
+                scene.mModifingFavorites = false;
+                scene.updateFavoriteDrawable();
             }
         }
 

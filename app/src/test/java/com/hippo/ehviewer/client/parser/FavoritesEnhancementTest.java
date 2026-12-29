@@ -166,4 +166,34 @@ public class FavoritesEnhancementTest {
         assertEquals(2, DownloadPaginationController.clampPage(5, 700, 500));
         assertEquals(1, DownloadPaginationController.clampPage(4, 500, 500));
     }
+
+    @Test
+    public void testFavoriteUpdateResponseConfirmedWithGalpopForm() {
+        String realExSuccess = "<!DOCTYPE html><html lang=\"en\"><head><title>ExHentai.org</title></head><body>"
+                + "<div class=\"stuffbox\">"
+                + "<div>Error 404 Love Story [AI Generated]</div>"
+                + "<form id=\"galpop\" action=\"\" method=\"post\">"
+                + "<p>[<a href=\"https://exhentai.org/g/1/abc/\" onclick=\"window.close(); return false\">Close Window</a>]</p>"
+                + "<noscript><p>The requested action has been performed.</p></noscript>"
+                + "<script type=\"text/javascript\">"
+                + "if(window.opener.document.getElementById(\"favoritelink\") != undefined) {"
+                + "window.opener.document.getElementById(\"fav\").innerHTML='<div></div>';"
+                + "}</script></form></div></body></html>";
+        assertEquals(true, EhEngine.isFavoriteUpdateResponseConfirmed(200, realExSuccess));
+
+        String noscriptOnly = "<html><body><form id=\"galpop\"><noscript><p>The requested action has been performed.</p></noscript></form></body></html>";
+        assertEquals(true, EhEngine.isFavoriteUpdateResponseConfirmed(200, noscriptOnly));
+
+        String reRenderedForm = "<html><body><form id=\"galpop\"><input name=\"favcat\" value=\"0\"><textarea name=\"favnote\"></textarea></form></body></html>";
+        assertEquals(false, EhEngine.isFavoriteUpdateResponseConfirmed(200, reRenderedForm));
+
+        String loginPage = "<html><body><p>This page requires you to log on.</p></body></html>";
+        assertEquals(false, EhEngine.isFavoriteUpdateResponseConfirmed(200, loginPage));
+
+        String errorPage = "<html><body><div class=\"error\">An error occurred</div></body></html>";
+        assertEquals(false, EhEngine.isFavoriteUpdateResponseConfirmed(200, errorPage));
+
+        String empty200 = "";
+        assertEquals(false, EhEngine.isFavoriteUpdateResponseConfirmed(200, empty200));
+    }
 }

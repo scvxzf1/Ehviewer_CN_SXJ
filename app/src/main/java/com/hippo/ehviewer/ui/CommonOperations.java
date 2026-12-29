@@ -53,6 +53,7 @@ public final class CommonOperations {
             try {
                 EhDB.putLocalFavorite(galleryInfo);
             } catch (RuntimeException e) {
+                android.util.Log.e("CommonOperations", "Failed to save local favorite", e);
                 listener.onFailure(e);
                 return;
             }
